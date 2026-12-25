@@ -114,11 +114,12 @@ function yukle() {
   }, 20000);
 }
 
+var HAZIR_YEDEK = null;
 app.addEventListener('load', () => {
   if (!app.src) return;
   yuklendi = true; clearTimeout(zaman);
-  /* Google sayfası iframe içinde kendi yüklemesini yapar; kısa bir gecikmeyle açılış ekranını kaldır */
-  setTimeout(() => { app.classList.add('hazir'); ekran('#acilis', false); }, 900);
+  /* Uygulama ilk ekranı çizince 'bt-hazir' der ve açılış ekranı o an kalkar; haber gelmezse 3 sn sonra yedek olarak kalkar */
+  clearTimeout(HAZIR_YEDEK); HAZIR_YEDEK = setTimeout(() => { app.classList.add('hazir'); ekran('#acilis', false); }, 3000);
 });
 
 /* Uygulamadaki menü > Yenile: Google çerçevesini baştan yükle (yeni sürümler de böylece gelir) */
@@ -209,16 +210,18 @@ window.addEventListener('message', function (e) {
 /* Uygulama oturum anahtarını burada da saklar: iPhone çerçevenin hafızasını silince kişi yeniden giriş yapmak zorunda kalmasın.
    Yalnız Google'ın uygulama çerçevesinden gelen istekler kabul edilir. */
 window.addEventListener('message', function (e) {
-  if (!e.data || ['bt-oturum-kaydet', 'bt-oturum-sil', 'bt-oturum-iste'].indexOf(e.data.tip) < 0) return;
+  if (!e.data || ['bt-oturum-kaydet', 'bt-oturum-sil', 'bt-oturum-iste', 'bt-acilis-kaydet', 'bt-hazir'].indexOf(e.data.tip) < 0) return;
   var h = ''; try { h = new URL(e.origin).hostname; } catch (x) { return; }
   if (!/(^|\.)googleusercontent\.com$/.test(h) && !/(^|\.)google\.com$/.test(h)) return;
   var w = e.source, bizim = false, app = document.getElementById('app');
   try { for (var i = 0; i < 4 && w && app; i++) { if (w === app.contentWindow) { bizim = true; break; } if (w === w.parent) break; w = w.parent; } } catch (x) {}
   if (!bizim) return; /* yalnız bu sayfanın kendi uygulama çerçevesi */
   if (e.data.tip === 'bt-oturum-kaydet') { if (typeof e.data.token === 'string' && e.data.token.length < 200) { try { localStorage.setItem('bt_oturum', e.data.token); } catch (x) {} } return; }
-  if (e.data.tip === 'bt-oturum-sil') { try { localStorage.removeItem('bt_oturum'); } catch (x) {} return; }
-  var t = null; try { t = localStorage.getItem('bt_oturum'); } catch (x) {}
-  try { e.source.postMessage({ tip: 'bt-oturum', token: t }, e.origin); } catch (x) {}
+  if (e.data.tip === 'bt-hazir') { try { yuklendi = true; clearTimeout(zaman); clearTimeout(HAZIR_YEDEK); app.classList.add('hazir'); ekran('#acilis', false); } catch (x) {} return; } /* uygulama ilk ekranı çizdi: açılış ekranı hemen kalkar */
+  if (e.data.tip === 'bt-acilis-kaydet') { if (typeof e.data.veri === 'string' && e.data.veri.length < 400000) { try { localStorage.setItem('bt_acilis', e.data.veri); } catch (x) {} } return; }
+  if (e.data.tip === 'bt-oturum-sil') { try { localStorage.removeItem('bt_oturum'); localStorage.removeItem('bt_acilis'); } catch (x) {} return; }
+  var t = null, a = null; try { t = localStorage.getItem('bt_oturum'); a = localStorage.getItem('bt_acilis'); } catch (x) {}
+  try { e.source.postMessage({ tip: 'bt-oturum', token: t, acilis: a }, e.origin); } catch (x) {}
 });
 /* Uygulama telefon rehberinden numara ister — rehber (Contact Picker) çerçeve içinde açılamaz.
    Üst sayfada küçük bir pencere çıkar; kullanıcı "Rehberi aç"a burada dokunur (tarayıcı rehberi yalnız doğrudan dokunuşla açar). */
