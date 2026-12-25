@@ -206,6 +206,20 @@ window.addEventListener('message', function (e) {
   var c = null; try { c = localStorage.getItem('bt_cihaz_id'); } catch (x) {}
   try { e.source.postMessage({ tip: 'bt-cihaz', cId: c }, e.origin); } catch (x) {}
 });
+/* Uygulama oturum anahtarını burada da saklar: iPhone çerçevenin hafızasını silince kişi yeniden giriş yapmak zorunda kalmasın.
+   Yalnız Google'ın uygulama çerçevesinden gelen istekler kabul edilir. */
+window.addEventListener('message', function (e) {
+  if (!e.data || ['bt-oturum-kaydet', 'bt-oturum-sil', 'bt-oturum-iste'].indexOf(e.data.tip) < 0) return;
+  var h = ''; try { h = new URL(e.origin).hostname; } catch (x) { return; }
+  if (!/(^|\.)googleusercontent\.com$/.test(h) && !/(^|\.)google\.com$/.test(h)) return;
+  var w = e.source, bizim = false, app = document.getElementById('app');
+  try { for (var i = 0; i < 4 && w && app; i++) { if (w === app.contentWindow) { bizim = true; break; } if (w === w.parent) break; w = w.parent; } } catch (x) {}
+  if (!bizim) return; /* yalnız bu sayfanın kendi uygulama çerçevesi */
+  if (e.data.tip === 'bt-oturum-kaydet') { if (typeof e.data.token === 'string' && e.data.token.length < 200) { try { localStorage.setItem('bt_oturum', e.data.token); } catch (x) {} } return; }
+  if (e.data.tip === 'bt-oturum-sil') { try { localStorage.removeItem('bt_oturum'); } catch (x) {} return; }
+  var t = null; try { t = localStorage.getItem('bt_oturum'); } catch (x) {}
+  try { e.source.postMessage({ tip: 'bt-oturum', token: t }, e.origin); } catch (x) {}
+});
 /* Uygulama telefon rehberinden numara ister — rehber (Contact Picker) çerçeve içinde açılamaz.
    Üst sayfada küçük bir pencere çıkar; kullanıcı "Rehberi aç"a burada dokunur (tarayıcı rehberi yalnız doğrudan dokunuşla açar). */
 var REHBER_ISTEK = null;
